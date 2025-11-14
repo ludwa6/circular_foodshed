@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Circular FoodShed Dynamics Presentation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vis Network for CLD visualization -->
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        body, html {
+            font-family: 'Inter', sans-serif;
+            height: 100%;
+            margin: 0;
+            overflow: hidden; /* Prevent scrolling of the whole page */
+            background-color: #f0f4f8;
+        }
+        #presentation-container {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        #cld-view {
+            width: 50%;
+            height: 100%;
+            border: 2px solid #3b82f6;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            background-color: white;
+            padding: 1rem;
+        }
+        #slide-content {
+            width: 50%;
+            height: 100%;
+            padding-left: 3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .slide-card {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 2.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 10px 15px rgba(0, 0, 0, 0.1);
+            min-height: 80%;
+            display: flex;
+            flex-direction: column;
+        }
+        .slide-title {
+            color: #1e3a8a;
+            border-bottom: 2px solid #60a5fa;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        /* Color classes for CLD Highlighting */
+        .color-R { color: #008080; } /* Teal/Growth */
+        .bg-color-R { background-color: #008080; } 
+        .color-B { color: #CC0033; } /* Red/Resistance */
+        .bg-color-B { background-color: #CC0033; }
+    </style>
+</head>
+<body>
+
+    <div id="presentation-container">
+
+        <!-- CLD Visualization Panel -->
+        <div id="cld-view">
+            <h2 class="text-xl font-bold mb-2 text-gray-700">Causal Loop Diagram (CLD)</h2>
+            <div id="cld-network" class="h-[95%]"></div>
+        </div>
+
+        <!-- Slide Content Panel -->
+        <div id="slide-content">
+            <div id="current-slide" class="slide-card">
+                <!-- Slide content will be injected here -->
+            </div>
+            
+            <!-- Navigation Controls and Title -->
+            <div class="flex justify-between items-center mt-6">
+                <button id="prev-btn" class="px-6 py-3 rounded-full bg-gray-300 text-gray-800 font-semibold hover:bg-gray-400 transition duration-150" disabled>
+                    &larr; Previous
+                </button>
+                <div class="text-center">
+                    <p class="text-sm text-gray-600" id="slide-indicator"></p>
+                    <h1 class="text-2xl font-extrabold text-blue-900 mt-1">Circular FoodShed Dynamics</h1>
+                </div>
+                <button id="next-btn" class="px-6 py-3 rounded-full bg-blue-600 text-white font-semibold hover:bg-blue-700 transition duration-150">
+                    Next &rarr;
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. CLD DATA SETUP ---
+        // Coordinates were adjusted to fit the new R2 loop in the bottom left corner.
+
+        const nodesData = new vis.DataSet([
+            // Stocks
+            { id: 'S1', label: 'Local Producer Capacity', group: 'stock', x: -100, y: -200, fixed: true },
+            { id: 'S2', label: 'Soil Health / Organic Matter', group: 'stock', x: -300, y: 0, fixed: true },
+            { id: 'S3', label: 'Hypermarket Dependency', group: 'stock', x: 350, y: 50, fixed: true },
+            // Flows/Variables
+            { id: 'V1', label: 'Local Demand Satisfaction', group: 'flow', x: 100, y: -100, fixed: true },
+            { id: 'V2', label: 'Local Price Competitiveness', group: 'flow', x: 350, y: -150, fixed: true }, 
+            { id: 'V3', label: 'Organic Waste Generated', group: 'flow', x: 0, y: 150, fixed: true },
+            { id: 'V4', label: 'Composted Nutrient Supply', group: 'flow', x: -200, y: 100, fixed: true },
+            { id: 'V5', label: 'Community Trust', group: 'flow', x: 50, y: -300, fixed: true }, // External Lever
+            { id: 'V6', label: 'Distribution Efficiency', group: 'flow', x: -250, y: -300, fixed: true }, // External Lever
+            // New Node for R2
+            { id: 'V7', label: 'Regenerative R&D/Knowledge', group: 'flow', x: -400, y: 200, fixed: true } // New R2 node
+        ]);
+
+        const edgesData = new vis.DataSet([
+            // --- R3: Circular Growth Engine (Material Flow) --- (S2 -> S1 -> V3 -> V4 -> S2)
+            { id: 'e1', from: 'S2', to: 'S1', label: '+', color: { color: '#008080' }, loopId: 'R3', arrows: 'to' },
+            { id: 'e2', from: 'S1', to: 'V3', label: '+', color: { color: '#008080' }, loopId: 'R3', arrows: 'to' },
+            { id: 'e3', from: 'V3', to: 'V4', label: '+', color: { color: '#008080' }, loopId: 'R3', arrows: 'to' },
+            { id: 'e4', from: 'V4', to: 'S2', label: '+', color: { color: '#008080' }, loopId: 'R3', arrows: 'to' },
+            
+            // --- R1: Capacity Investment Loop --- (S1 -> V1 -> S1)
+            { id: 'e5', from: 'S1', to: 'V1', label: '+', color: { color: '#008080' }, loopId: 'R1', arrows: 'to' },
+            { id: 'e6', from: 'V1', to: 'S1', label: '+', color: { color: '#008080' }, loopId: 'R1', arrows: 'to' },
+
+            // --- R2: Regenerative Knowledge Loop --- (S2 -> V7 -> S2)
+            // This loop reinforces R3 by adding a learning and knowledge feedback mechanism to soil health.
+            { id: 'e12', from: 'S2', to: 'V7', label: '+', color: { color: '#008080' }, loopId: 'R2', arrows: 'to', smooth: { type: 'curvedCCW', roundness: 0.3 } },
+            { id: 'e13', from: 'V7', to: 'S2', label: '+', color: { color: '#008080' }, loopId: 'R2', arrows: 'to', smooth: { type: 'curvedCCW', roundness: 0.3 } },
+
+
+            // --- B1: Hypermarket Anchor --- (V1 -> V2 -> S3 -> V1)
+            { id: 'e7', from: 'V1', to: 'V2', label: '-', color: { color: '#CC0033' }, loopId: 'B1', arrows: 'to' }, 
+            { id: 'e8', from: 'V2', to: 'S3', label: '+', color: { color: '#CC0033' }, loopId: 'B1', arrows: 'to' }, 
+            { id: 'e9', from: 'S3', to: 'V1', label: '-', color: { color: '#CC0033' }, loopId: 'B1', arrows: 'to' }, 
+
+            // --- External Levers / High-Leverage Interventions ---
+            { id: 'e10', from: 'V5', to: 'V1', label: '+', color: { color: '#3b82f6' }, loopId: 'LEVERS', arrows: 'to' },
+            { id: 'e11', from: 'V6', to: 'V1', label: '+', color: { color: '#3b82f6' }, loopId: 'LEVERS', arrows: 'to' },
+        ]);
+
+        const data = { nodes: nodesData, edges: edgesData };
+
+        const options = {
+            layout: {
+                randomSeed: 2, 
+            },
+            physics: {
+                enabled: false, 
+            },
+            nodes: {
+                shape: 'box',
+                font: { size: 14, color: '#333333', face: 'Inter' },
+                color: {
+                    background: '#e0f2fe',
+                    border: '#3b82f6',
+                    highlight: { background: '#fef08a', border: '#facc15' }
+                },
+                shadow: { enabled: true, color: 'rgba(0,0,0,0.1)' },
+                margin: 10,
+                widthConstraint: { maximum: 150 }
+            },
+            edges: {
+                arrows: 'to',
+                font: { align: 'top', size: 12, color: '#4b5563', face: 'Inter' },
+                width: 2,
+                smooth: { type: 'curvedCW', roundness: 0.2 },
+                color: { inherit: 'from' }
+            },
+            groups: {
+                stock: { color: { background: '#dbeafe', border: '#3b82f6' }, shape: 'box', widthConstraint: { maximum: 160 } },
+                flow: { color: { background: '#e5e7eb', border: '#9ca3af' }, shape: 'box', widthConstraint: { maximum: 140 } }
+            },
+            interaction: {
+                zoomView: true,
+                dragView: true,
+                dragNodes: false,
+                hover: true
+            }
+        };
+
+        let network;
+        const container = document.getElementById('cld-network');
+
+        // --- 2. SLIDE CONTENT DEFINITION (Updated with R2) ---
+
+        const slides = [
+            {
+                id: 0,
+                title: 'Introduction: The Dynamics of the Circular FoodShed',
+                loopId: null,
+                loopName: 'Overview',
+                type: 'Title',
+                content: `
+                    <p class="text-gray-700 mb-6">This presentation isolates the key cause-and-effect loops driving success or failure in our Local Circular FoodShed model.</p>
+                    <p class="text-gray-700 mb-6 font-semibold">We focus on four key loops:</p>
+                    <ul class="list-disc list-inside space-y-2 text-lg">
+                        <li>\t<span class="color-R font-bold">R3: The Circular Growth Engine</span> (Material Flow)</li>
+                        <li>\t<span class="color-R font-bold">R2: Regenerative Knowledge Loop</span> (R&D/Learning)</li>
+                        <li>\t<span class="color-R font-bold">R1: Capacity Investment Loop</span> (Financial Engine)</li>
+                        <li>\t<span class="color-B font-bold">B1: The Hypermarket Anchor</span> (The main resistance barrier)</li>
+                    </ul>
+                    <p class="mt-8 text-xl text-blue-800 font-bold">Goal: Accelerate R1, R2, and R3 to overcome B1.</p>
+                `,
+                highlightEdges: [],
+                highlightNodes: ['S1', 'S2', 'S3', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7']
+            },
+            {
+                id: 1,
+                title: '🟢 R3: The Circular Growth Engine (Material Flow)',
+                loopId: 'R3',
+                loopName: 'Reinforcing Loop (R3)',
+                type: 'Reinforcing',
+                content: `
+                    <p class="text-gray-700 mb-4">This is the heart of the circular economy: the physical flow of resources. The stronger this loop runs, the more resilient the system becomes.</p>
+                    <div class="space-y-3 mt-4">
+                        <p class="font-semibold color-R">Cycle Flow (+ + + +):</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li><span class="font-bold">Soil Health (S2) \u2192 Capacity (S1):</span> Healthier soil leads to higher yields and lower input costs, boosting capacity.</li>
+                            <li><span class="font-bold">Capacity (S1) \u2192 Waste (V3):</span> Higher production generates more organic waste.</li>
+                            <li><span class="font-bold">Waste (V3) \u2192 Compost (V4):</span> More waste input allows for greater compost supply.</li>
+                            <li><span class="font-bold">Compost (V4) \u2192 Soil Health (S2):</span> The nutrient rich compost then dramatically improves soil structure and organic matter, closing the loop.</li>
+                        </ul>
+                    </div>
+                    <p class="mt-6 text-lg font-bold color-R">Strategy: Maximize the velocity and efficiency of waste collection and composting infrastructure to continuously drive Soil Health.</p>
+                `,
+                highlightEdges: ['e1', 'e2', 'e3', 'e4'],
+                highlightNodes: ['S1', 'S2', 'V3', 'V4']
+            },
+            {
+                id: 2,
+                title: '🟢 R2: Regenerative Knowledge Loop',
+                loopId: 'R2',
+                loopName: 'Reinforcing Loop (R2)',
+                type: 'Reinforcing',
+                content: `
+                    <p class="text-gray-700 mb-4">This is the **learning loop** that accelerates the speed and quality of R3. It represents the investment in knowledge, training, and process improvement driven by ecological results.</p>
+                    <div class="space-y-3 mt-4">
+                        <p class="font-semibold color-R">Cycle Flow (+ +):</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li><span class="font-bold">Soil Health (S2) \u2192 R&D/Knowledge (V7):</span> Improving soil provides measurable data, success stories, and evidence to fund and drive further regenerative research, training, and knowledge capture.</li>
+                            <li><span class="font-bold">R&D/Knowledge (V7) \u2192 Soil Health (S2):</span> That enhanced knowledge leads directly to better, more tailored inputs and practices (e.g., precision composting, specific cover cropping), accelerating soil health improvements.</li>
+                        </ul>
+                    </div>
+                    <p class="mt-6 text-lg font-bold color-R">Strategy: Dedicate a portion of local food revenue to farmer/processor training, open-source data sharing, and regenerative R&D. Fund the learning cycle.</p>
+                `,
+                highlightEdges: ['e12', 'e13'],
+                highlightNodes: ['S2', 'V7']
+            },
+            {
+                id: 3,
+                title: '🟢 R1: Capacity Investment Loop (Financial Engine)',
+                loopId: 'R1',
+                loopName: 'Reinforcing Loop (R1)',
+                type: 'Reinforcing',
+                content: `
+                    <p class="text-gray-700 mb-4">This is the classic business growth loop. As the local foodshed proves it can satisfy demand, it earns the capital required to grow.</p>
+                    <div class="space-y-3 mt-4">
+                        <p class="font-semibold color-R">Cycle Flow (+ +):</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li><span class="font-bold">Capacity (S1) \u2192 Demand Satisfaction (V1):</span> Our ability to grow and supply local food drives local consumption.</li>
+                            <li><span class="font-bold">Demand (V1) \u2192 Capacity (S1):</span> Satisfied demand translates to sales and revenue, which is reinvested in land, equipment, and labor to expand capacity.</li>
+                        </ul>
+                    </div>
+                    <p class="mt-6 text-lg font-bold color-R">Strategy: Ensure local revenue stays local. Financial mechanisms must prioritize reinvestment into the producer capacity (S1) rather than exiting the system.</p>
+                `,
+                highlightEdges: ['e5', 'e6'],
+                highlightNodes: ['S1', 'V1']
+            },
+            {
+                id: 4,
+                title: '🔴 B1: The Hypermarket Anchor',
+                loopId: 'B1',
+                loopName: 'Balancing Loop (B1)',
+                type: 'Balancing',
+                content: `
+                    <p class="text-gray-700 mb-4">This loop acts as a powerful resistance mechanism that threatens to pull consumers back to the conventional food system (hypermarkets) whenever the local supply struggles.</p>
+                    <div class="space-y-3 mt-4">
+                        <p class="font-semibold color-B">Cycle Flow (+ - -):</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li><span class="font-bold">Demand (V1) \u2192 Price Competitiveness (V2) (-):</span> High local demand (outstripping capacity) drives prices up, reducing how competitive local food is against external imports.</li>
+                            <li><span class="font-bold">Price Competitiveness (V2) \u2192 Dependency (S3) (+):</span> When local prices are too high or supply is low, consumers switch to the hypermarket, increasing our dependency (S3).</li>
+                            <li><span class="font-bold">Dependency (S3) \u2192 Demand (V1) (-):</span> High dependency means less overall local demand, slowing the R1 and R3 loops.</li>
+                        </ul>
+                    </div>
+                    <p class="mt-6 text-lg font-bold color-B">Challenge: This loop creates a ceiling on growth. If R1/R2/R3 don't increase capacity/quality fast enough, B1 pushes demand down.</p>
+                `,
+                highlightEdges: ['e7', 'e8', 'e9'],
+                highlightNodes: ['V1', 'V2', 'S3']
+            },
+            {
+                id: 5,
+                title: 'Leverage: Interventions to Defeat B1',
+                loopId: 'LEVERS',
+                loopName: 'Interventions',
+                type: 'Interventions',
+                content: `
+                    <p class="text-gray-700 mb-4">To ensure the growth loops (R1, R2, R3) dominate the resistance loop (B1), we must strengthen two key external levers that drive Local Demand (V1) without directly relying on Price Competitiveness (V2).</p>
+                    <div class="space-y-5 mt-4">
+                        <p class="font-bold text-xl text-blue-700">1. Distribution Efficiency (V6)</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li>\tFocus: **Convenience.** The hypermarket’s advantage is one-stop shopping.</li>
+                            <li>\tAction: Invest in online ordering, streamlined pickup points, and efficient last-mile logistics. This increases V1 by lowering the consumer's time cost.</li>
+                        </ul>
+                        <p class="font-bold text-xl text-blue-700">2. Community Trust (V5)</p>
+                        <ul class="list-disc list-inside ml-4 space-y-1">
+                            <li>\tFocus: **Loyalty.** Trust makes consumers less price-sensitive.</li>
+                            <li>\tAction: Implement radical transparency (where food comes from), host farm events, and run educational campaigns. This builds an emotional connection, maintaining V1 even if prices temporarily fluctuate.</li>
+                        </ul>
+                    </div>
+                    <p class="mt-6 text-xl font-bold bg-blue-100 p-3 rounded-md text-blue-800">Final Recommendation: Drive R3 (Ecological Resilience) and R2 (Knowledge) while reinforcing V5/V6 (Customer Loyalty/Convenience).</p>
+                `,
+                highlightEdges: ['e10', 'e11'],
+                highlightNodes: ['V5', 'V6', 'V1']
+            }
+        ];
+
+        let currentSlideIndex = 0;
+
+        // --- 3. CLD VISUALIZATION FUNCTIONS ---
+
+        const defaultEdgeStyle = {
+            width: 2,
+            dashes: false,
+            color: { color: '#9ca3af', highlight: '#3b82f6' }
+        };
+
+        const defaultNodeStyle = {
+            color: { background: '#e0f2fe', border: '#3b82f6' }
+        };
+
+        const highlightEdgeStyle = (type) => ({
+            width: 5,
+            dashes: false,
+            color: { color: type === 'Reinforcing' ? '#008080' : '#CC0033' }
+        });
+
+        function resetStyles() {
+            // Reset all edges to default style
+            const updates = edgesData.map(edge => ({
+                id: edge.id,
+                ...defaultEdgeStyle
+            }));
+            edgesData.update(updates);
+
+            // Reset all nodes to default style
+            const nodeUpdates = nodesData.map(node => ({
+                id: node.id,
+                ...defaultNodeStyle
+            }));
+            nodesData.update(nodeUpdates);
+        }
+
+        function highlightSlide(slide) {
+            resetStyles();
+
+            // 1. Highlight Edges
+            const edgeUpdates = slide.highlightEdges.map(edgeId => {
+                const originalEdge = edgesData.get(edgeId);
+                // Ensure the original edge is found before trying to access its properties
+                if (!originalEdge) return null; 
+                
+                return {
+                    id: edgeId,
+                    ...highlightEdgeStyle(slide.type),
+                    label: originalEdge.label, // Preserve label
+                    smooth: originalEdge.smooth // Preserve curvature
+                };
+            }).filter(u => u !== null); // Filter out potential nulls
+            edgesData.update(edgeUpdates);
+
+            // 2. Highlight Nodes
+            const nodeUpdates = slide.highlightNodes.map(nodeId => {
+                const node = nodesData.get(nodeId);
+                // Ensure the node is found before proceeding
+                if (!node) return null;
+
+                let color;
+                if (slide.type === 'Reinforcing') {
+                    color = { background: '#99e6e6', border: '#008080' };
+                } else if (slide.type === 'Balancing') {
+                    color = { background: '#f5b0c4', border: '#CC0033' };
+                } else { // For Introduction/Leverage Slides
+                    color = { background: '#bfdbfe', border: '#1e40af' };
+                }
+
+                return {
+                    id: nodeId,
+                    color: color,
+                    label: node.label,
+                    group: node.group
+                };
+            }).filter(u => u !== null);
+            nodesData.update(nodeUpdates);
+
+            // Center view on the relevant part if necessary, otherwise fit.
+            if (slide.loopId && slide.highlightNodes.length > 0) {
+                network.fit({ nodes: slide.highlightNodes, animation: true });
+            } else {
+                network.fit({ animation: true });
+            }
+        }
+
+        // --- 4. SLIDE NAVIGATION LOGIC ---
+
+        function renderSlide(index) {
+            // Guard against out-of-bounds index
+            if (index < 0 || index >= slides.length) {
+                console.error("Slide index out of bounds:", index);
+                return;
+            }
+
+            const slide = slides[index];
+            const contentDiv = document.getElementById('current-slide');
+            const indicatorDiv = document.getElementById('slide-indicator');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+
+            contentDiv.innerHTML = `
+                <h2 class="slide-title text-3xl font-extrabold">${slide.title}</h2>
+                <div class="flex-grow">${slide.content}</div>
+                <div class="mt-4 text-right text-lg font-semibold text-gray-500">
+                    <span class="${slide.type === 'Reinforcing' ? 'color-R' : slide.type === 'Balancing' ? 'color-B' : 'text-blue-700'}">${slide.loopName}</span>
+                </div>
+            `;
+            
+            indicatorDiv.textContent = `Slide ${index + 1} of ${slides.length}`;
+            prevBtn.disabled = index === 0;
+            nextBtn.disabled = index === slides.length - 1;
+
+            highlightSlide(slide); 
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < slides.length - 1) {
+                currentSlideIndex++;
+                renderSlide(currentSlideIndex);
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderSlide(currentSlideIndex);
+            }
+        }
+
+        // --- 5. INITIALIZATION ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize Vis Network
+            network = new vis.Network(container, data, options);
+            
+            // Initial render
+            renderSlide(currentSlideIndex);
+
+            // Attach event listeners
+            document.getElementById('next-btn').addEventListener('click', nextSlide);
+            document.getElementById('prev-btn').addEventListener('click', prevSlide);
+            
+            // Keyboard navigation
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight') {
+                    nextSlide();
+                } else if (e.key === 'ArrowLeft') {
+                    prevSlide();
+                }
+            });
+
+            // Ensure the CLD fits the container on load and highlight
+            network.on("stabilizationIterationsDone", function () {
+                network.fit({ animation: true });
+                renderSlide(currentSlideIndex); // Re-render to ensure highlights are applied after stabilization
+            });
+            
+            // Initial fit in case stabilization is instant
+            network.fit({ animation: false });
+        });
+    </script>
+</body>
+</html>
